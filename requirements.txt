@@ -1,0 +1,29 @@
+# Data Manipulation & I/O
+pandas==2.2.1
+numpy==1.26.4
+openpyxl==3.1.2
+xlrd==2.0.1
+
+# Database
+SQLAlchemy==2.0.28
+
+# Validation & Types
+pydantic==2.6.4
+pandera==0.18.3
+
+# Environment & Config
+python-dotenv==1.0.1
+pyyaml==6.0.1
+
+# Testing & Quality
+pytest==8.1.1
+pytest-cov==5.0.0
+black==24.3.0
+flake8==7.0.0
+mypy==1.9.0
+
+# Future targets (Dashboard & API)
+fastapi==0.110.0
+uvicorn==0.29.0
+streamlit==1.32.2
+plotly==5.20.0

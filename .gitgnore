@@ -1,0 +1,14 @@
+@"
+# Environments
+venv/
+.env
+
+# Python Caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Databases & Outputs
+db/*.db
+output/*.csv
+"@ | Out-File -FilePath .gitignore -Encoding ascii
