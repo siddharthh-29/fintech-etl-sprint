@@ -1,0 +1,18 @@
+# Python & Caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+reports/pytest_report.html
+
+# Local Databases & Temp Data
+financials.db
+*.log
+.DS_Store
+
+# Environment & IDEs
+.env
+.venv/
+env/
+.idea/
+.streamlit/
