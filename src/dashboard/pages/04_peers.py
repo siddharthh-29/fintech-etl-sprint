@@ -1,6 +1,7 @@
 import os
 import sys
 
+# Automatically find and add the project root to Python path
 current_dir = os.path.dirname(os.path.abspath(__file__))
 while current_dir != os.path.dirname(current_dir):
   if os.path.exists(os.path.join(current_dir, "financials.db")) or os.path.exists(
@@ -11,84 +12,63 @@ while current_dir != os.path.dirname(current_dir):
     break
   current_dir = os.path.dirname(current_dir)
 
+# Now your standard module imports will work smoothly
 import pandas as pd
 import streamlit as st
 from src.dashboard.utils.db import get_companies, get_ratios
+# Add project root to Python path
+sys.path.append(
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../"))
+)
 
-st.title("⚔️ Peer Comparison & Benchmarking")
+st.title("👥 Peer Comparison & Radar Analysis")
 
-comp_df = get_companies()
-ratios_df = get_ratios()
+# Get available peer groups
+peer_groups_df = run_query("SELECT DISTINCT peer_group_name FROM peer_percentiles")
+groups = peer_groups_df["peer_group_name"].dropna().tolist() if not peer_groups_df.empty else ["Default Peer Group"]
 
-if not comp_df.empty and not ratios_df.empty:
-  comp_df.columns = [c.lower() for c in comp_df.columns]
-  ratios_df.columns = [c.lower() for c in ratios_df.columns]
+selected_group = st.selectbox("Select Peer Group", groups)
 
-  comp_key = "company_id" if "company_id" in comp_df.columns else "ticker"
-  ratio_key = "company_id" if "company_id" in ratios_df.columns else "ticker"
-
-  df = pd.merge(
-      ratios_df,
-      comp_df,
-      left_on=ratio_key,
-      right_on=comp_key,
-      how="inner",
-      suffixes=("", "_comp"),
-  )
-
-  if "sector" in df.columns:
-    sectors = df["sector"].dropna().unique().tolist()
-    selected_sector = st.selectbox("Filter Peers by Sector", sectors)
-
-    sector_df = df[df["sector"] == selected_sector]
-
-    if not sector_df.empty:
-      # Pick latest year available for each company if year column exists
-      if "year" in sector_df.columns:
-        latest_year = sector_df["year"].max()
-        sector_df = sector_df[sector_df["year"] == latest_year]
-        st.caption(f"Showing benchmark metrics for Fiscal Year {latest_year}")
-
-      # Select key metrics to display
-      potential_metrics = [
-          "roe",
-          "roce",
-          "npm",
-          "debt_to_equity",
-          "pe",
-          "revenue_cagr_5yr",
-      ]
-      display_metrics = [
-          m for m in potential_metrics if m in sector_df.columns
-      ]
-
-      id_col = "company_id" if "company_id" in sector_df.columns else "ticker"
-      name_col = (
-          "company_name" if "company_name" in sector_df.columns else id_col
-      )
-
-      cols_to_show = [id_col, name_col] + display_metrics
-      final_peer_table = sector_df[cols_to_show].drop_duplicates(
-          subset=[id_col]
-      )
-
-      st.subheader(f"📊 Peer Benchmarking Matrix: {selected_sector}")
-      st.dataframe(
-          final_peer_table.set_index(id_col), use_container_width=True
-      )
-
-      # Highlight top performers if metrics exist
-      if "roe" in final_peer_table.columns:
-        top_roe = final_peer_table.sort_values(by="roe", ascending=False).iloc[
-            0
-        ]
-        st.success(
-            f"🏆 **Highest ROE in {selected_sector}**: {top_roe[name_col]}"
-            f" ({top_roe['roe']:.1f}%)"
-        )
+if selected_group:
+    group_data = run_query("SELECT * FROM peer_percentiles WHERE peer_group_name = ?", (selected_group,))
+    
+    if not group_data.empty:
+        companies_in_group = group_data["company_id"].unique().tolist()
+        selected_comp = st.selectbox("Select Company for Radar Comparison", companies_in_group)
+        
+        comp_metrics = group_data[group_data["company_id"] == selected_comp]
+        group_avg = group_data.groupby("metric")["value"].mean().reset_index()
+        
+        st.subheader(f"🛡️ Radar Analysis: {selected_comp} vs {selected_group} Average")
+        
+        metrics_list = comp_metrics["metric"].tolist()
+        comp_values = comp_metrics["value"].tolist()
+        
+        # Match values for radar chart
+        avg_values = [group_avg[group_avg["metric"] == m]["value"].values[0] if m in group_avg["metric"].values else 0 for m in metrics_list]
+        
+        if metrics_list:
+            fig = go.Figure()
+            fig.add_trace(go.Scatterpolar(
+                r=comp_values,
+                theta=metrics_list,
+                fill='toself',
+                name=selected_comp
+            ))
+            fig.add_trace(go.Scatterpolar(
+                r=avg_values,
+                theta=metrics_list,
+                fill='toself',
+                name=f"{selected_group} Average",
+                line=dict(dash='dash')
+            ))
+            fig.update_layout(
+                polar=dict(radialaxis=dict(visible=True)),
+                showlegend=True
+            )
+            st.plotly_chart(fig, use_container_width=True)
+            
+        st.subheader(f"📋 Peer Group Table ({selected_group})")
+        st.dataframe(group_data, use_container_width=True)
     else:
-      st.info("No companies found for this sector.")
-  else:
-    st.warning("Sector data column missing from company records.")
-else:
-    st.warning("Database records for ratios or companies are empty.")
+        st.info("No peer percentile records found for this group.")
