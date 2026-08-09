@@ -2,7 +2,7 @@
 
 
 
-\[!\[Python Version](https://img.shields.io/badge/python-3.11%252B-blue.svg)](https://www.python.org/)
+\[!\[Python Version](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 
 \[!\[FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-teal.svg)](https://fastapi.tiangolo.com/)
 
@@ -12,7 +12,7 @@
 
 
 
-An institutional-grade quantitative finance platform designed for comprehensive fundamental screening, machine learning cluster analysis, automated PDF equity research generation, and high-performance REST API services for Nifty 100 equities.
+An institutional-grade quantitative finance platform designed for fundamental screening, machine learning cluster analysis, automated PDF equity research generation, and high-performance REST API services for Nifty 100 equities.
 
 
 
@@ -24,17 +24,15 @@ An institutional-grade quantitative finance platform designed for comprehensive 
 
 
 
-\* \*\*Data Engineering \& ETL Pipeline:\*\* Automated ingestion, cleaning, normalization, and relational storage of multi-year financial statements (`profit\_and\_loss`, `balance\_sheet`, `financial\_ratios`) with SQLite backend indexing.
+\* \*\*Data Engineering \& ETL Pipeline:\*\* Automated ingestion, cleaning, normalization, and relational storage of multi-year financial statements (`profit\_and\_loss`, `balance\_sheet`, `financial\_ratios`) with SQLite indexing.
 
 \* \*\*Streamlit Interactive Workspace:\*\* Multi-page institutional dashboard featuring executive summaries, deep company profiles, dynamic screener presets, peer benchmarking, and capital allocation maps.
 
 \* \*\*FastAPI Backend:\*\* 16 robust REST endpoints complete with OpenAPI/Swagger interactive documentation (`/docs`), CORS support, and robust error handling.
 
-\* \*\*Machine Learning Analytics:\*\* Unsupervised KMeans clustering (categorizing companies into 5 financial archetypes), anomaly/outlier Z-scoring, and Pearson KPI correlation matrices.
+\* \*\*Machine Learning Analytics:\*\* Unsupervised KMeans clustering (categorizing companies into 5 financial archetypes), anomaly Z-scoring, and Pearson KPI correlation matrices.
 
 \* \*\*Automated PDF Equity Reports:\*\* Batch generation of professional ReportLab research tearsheets, sector performance summaries, and portfolio stats.
-
-\* \*\*Rigorous Test Suite:\*\* 100+ automated `pytest` unit and API integration tests with HTML reports.
 
 
 
@@ -58,7 +56,7 @@ FinTech Project/
 
 │   ├── analytics/           # ML clustering, load testing, KPI models
 
-│   ├── dashboard/           # Streamlit multi-page interface (Home, Profile, Screener, etc.)
+│   ├── dashboard/           # Streamlit multi-page interface
 
 │   ├── etl/                 # Data pipelines, ingestion, and loaders
 
