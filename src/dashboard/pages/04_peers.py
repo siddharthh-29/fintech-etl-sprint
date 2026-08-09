@@ -1,74 +1,42 @@
-import os
-import sys
-
-# Automatically find and add the project root to Python path
-current_dir = os.path.dirname(os.path.abspath(__file__))
-while current_dir != os.path.dirname(current_dir):
-  if os.path.exists(os.path.join(current_dir, "financials.db")) or os.path.exists(
-      os.path.join(current_dir, "src")
-  ):
-    if current_dir not in sys.path:
-      sys.path.insert(0, current_dir)
-    break
-  current_dir = os.path.dirname(current_dir)
-
-# Now your standard module imports will work smoothly
+import sqlite3
 import pandas as pd
 import streamlit as st
-from src.dashboard.utils.db import get_companies, get_ratios
-# Add project root to Python path
-sys.path.append(
-    os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../"))
-)
+
+st.set_page_config(page_title="Peer Comparison", layout="wide")
+
+
+def run_query(query, params=()):
+  conn = sqlite3.connect("financials.db")
+  try:
+    df = pd.read_sql(query, conn, params=params)
+  except Exception:
+    df = pd.DataFrame()
+  conn.close()
+  return df
+
 
 st.title("👥 Peer Comparison & Radar Analysis")
 
-# Get available peer groups
-peer_groups_df = run_query("SELECT DISTINCT peer_group_name FROM peer_percentiles")
-groups = peer_groups_df["peer_group_name"].dropna().tolist() if not peer_groups_df.empty else ["Default Peer Group"]
+# Get sectors from companies table
+sec_df = run_query(
+    "SELECT DISTINCT sector FROM companies WHERE sector IS NOT NULL"
+)
+if sec_df.empty or "sector" not in sec_df.columns:
+  st.warning("No sectors found in companies table.")
+else:
+  sectors = sec_df["sector"].dropna().tolist()
+  selected_sector = st.selectbox("Select Sector Peer Group", sectors)
 
-selected_group = st.selectbox("Select Peer Group", groups)
-
-if selected_group:
-    group_data = run_query("SELECT * FROM peer_percentiles WHERE peer_group_name = ?", (selected_group,))
-    
-    if not group_data.empty:
-        companies_in_group = group_data["company_id"].unique().tolist()
-        selected_comp = st.selectbox("Select Company for Radar Comparison", companies_in_group)
-        
-        comp_metrics = group_data[group_data["company_id"] == selected_comp]
-        group_avg = group_data.groupby("metric")["value"].mean().reset_index()
-        
-        st.subheader(f"🛡️ Radar Analysis: {selected_comp} vs {selected_group} Average")
-        
-        metrics_list = comp_metrics["metric"].tolist()
-        comp_values = comp_metrics["value"].tolist()
-        
-        # Match values for radar chart
-        avg_values = [group_avg[group_avg["metric"] == m]["value"].values[0] if m in group_avg["metric"].values else 0 for m in metrics_list]
-        
-        if metrics_list:
-            fig = go.Figure()
-            fig.add_trace(go.Scatterpolar(
-                r=comp_values,
-                theta=metrics_list,
-                fill='toself',
-                name=selected_comp
-            ))
-            fig.add_trace(go.Scatterpolar(
-                r=avg_values,
-                theta=metrics_list,
-                fill='toself',
-                name=f"{selected_group} Average",
-                line=dict(dash='dash')
-            ))
-            fig.update_layout(
-                polar=dict(radialaxis=dict(visible=True)),
-                showlegend=True
-            )
-            st.plotly_chart(fig, use_container_width=True)
-            
-        st.subheader(f"📋 Peer Group Table ({selected_group})")
-        st.dataframe(group_data, use_container_width=True)
-    else:
-        st.info("No peer percentile records found for this group.")
+  # Fetch companies and ratios for this sector
+  query = """
+        SELECT c.company_id, c.company_name, c.sector, r.year, r.roe, r.roce, r.npm, r.opm, r.debt_to_equity, r.pe
+        FROM companies c
+        LEFT JOIN financial_ratios r ON c.company_id = r.company_id
+        WHERE c.sector = ?
+    """
+  df_sector = run_query(query, (selected_sector,))
+  if not df_sector.empty:
+    st.markdown(f"### Sector Peers: {selected_sector}")
+    st.dataframe(df_sector, use_container_width=True)
+  else:
+    st.info(f"No financial records found for sector '{selected_sector}'.")

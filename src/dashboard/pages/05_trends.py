@@ -1,55 +1,47 @@
-import os
-import sys
-
-current_dir = os.path.dirname(os.path.abspath(__file__))
-while current_dir != os.path.dirname(current_dir):
-  if os.path.exists(os.path.join(current_dir, "financials.db")) or os.path.exists(
-      os.path.join(current_dir, "src")
-  ):
-    if current_dir not in sys.path:
-      sys.path.insert(0, current_dir)
-    break
-  current_dir = os.path.dirname(current_dir)
-
+import sqlite3
 import pandas as pd
-import plotly.express as px
 import streamlit as st
-from src.dashboard.utils.db import get_companies, get_ratios
+
+st.set_page_config(page_title="Trend Analysis", layout="wide")
+
+
+def run_query(query, params=()):
+  conn = sqlite3.connect("financials.db")
+  try:
+    df = pd.read_sql(query, conn, params=params)
+  except Exception:
+    df = pd.DataFrame()
+  conn.close()
+  return df
+
 
 st.title("📈 Multi-Metric Trend Analysis")
 
-comp_df = get_companies()
-tickers = (
-    comp_df["company_id"].astype(str).tolist()
-    if not comp_df.empty
-    else ["RELIANCE"]
+comp_df = run_query(
+    "SELECT DISTINCT company_id FROM financial_ratios ORDER BY company_id"
 )
-selected_ticker = st.selectbox("Select Company Ticker", tickers)
-
-ratios = get_ratios(selected_ticker)
-
-if not ratios.empty:
-  numeric_cols = [
-      c
-      for c in ratios.select_dtypes(include=["number"]).columns
-      if c not in ["year"]
-  ]
-  selected_metrics = st.multiselect(
-      "Select Metrics to Overlay (Up to 3)",
-      numeric_cols,
-      default=["roe", "roce"] if "roe" in numeric_cols else numeric_cols[:2],
-  )
-
-  if selected_metrics and "year" in ratios.columns:
-    fig = px.line(
-        ratios,
-        x="year",
-        y=selected_metrics,
-        markers=True,
-        labels={"value": "Metric Value", "year": "Fiscal Year"},
-    )
-    st.plotly_chart(fig, use_container_width=True)
-  else:
-    st.warning("Please select at least one metric and ensure year data exists.")
+if comp_df.empty:
+  st.warning("No financial ratio history found in database.")
 else:
-  st.info("No ratio history found for this company.")
+  tickers = comp_df["company_id"].tolist()
+  selected_ticker = st.selectbox("Select Company Ticker", tickers)
+
+  df_trend = run_query(
+      "SELECT * FROM financial_ratios WHERE company_id = ? ORDER BY year ASC",
+      (selected_ticker,),
+  )
+  if not df_trend.empty:
+    st.markdown(f"### Historical Ratios for {selected_ticker}")
+    st.dataframe(df_trend, use_container_width=True)
+
+    # Plot trend chart if numeric columns exist
+    numeric_cols = df_trend.select_dtypes(
+        include=["number"]
+    ).columns.tolist()
+    if "year" in numeric_cols:
+      numeric_cols.remove("year")
+    if numeric_cols:
+      selected_metric = st.selectbox("Select Metric to Plot", numeric_cols)
+      st.line_chart(df_trend.set_index("year")[selected_metric])
+  else:
+    st.info(f"No ratio history found for {selected_ticker}.")

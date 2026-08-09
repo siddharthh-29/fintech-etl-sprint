@@ -1,0 +1,4 @@
+company_id,cluster_id,cluster_name,distance_from_centroid
+RELIANCE,2,Value Cyclicals,0.0
+TCS,0,High-Quality Compounders,0.0
+HDFCBANK,1,Defensive Dividend Payers,0.0

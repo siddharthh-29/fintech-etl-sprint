@@ -1,38 +1,40 @@
-import os
-import sys
-
-current_dir = os.path.dirname(os.path.abspath(__file__))
-while current_dir != os.path.dirname(current_dir):
-  if os.path.exists(os.path.join(current_dir, "financials.db")) or os.path.exists(
-      os.path.join(current_dir, "src")
-  ):
-    if current_dir not in sys.path:
-      sys.path.insert(0, current_dir)
-    break
-  current_dir = os.path.dirname(current_dir)
-
+import sqlite3
 import pandas as pd
-import plotly.express as px
 import streamlit as st
-from src.dashboard.utils.db import run_query
+
+st.set_page_config(page_title="Capital Allocation", layout="wide")
+
+
+def run_query(query):
+  conn = sqlite3.connect("financials.db")
+  try:
+    df = pd.read_sql(query, conn)
+  except Exception:
+    df = pd.DataFrame()
+  conn.close()
+  return df
+
 
 st.title("🗺️ Capital Allocation Pattern Map")
 
-df = run_query(
-    "SELECT company_id, sector, capital_allocation_pattern, market_cap FROM"
-    " companies"
+df_ratios = run_query(
+    "SELECT company_id, year, roce, roe, debt_to_equity FROM"
+    " financial_ratios"
 )
 
-if not df.empty and "capital_allocation_pattern" in df.columns:
-  fig = px.treemap(
-      df.fillna("Unclassified"),
-      path=["capital_allocation_pattern", "sector", "company_id"],
-      values="market_cap" if "market_cap" in df.columns else None,
-      title="Companies Grouped by Capital Allocation Patterns",
-  )
-  st.plotly_chart(fig, use_container_width=True)
+if not df_ratios.empty:
+  st.markdown("### Capital Efficiency Matrix (ROCE vs Debt-to-Equity)")
+  st.dataframe(df_ratios, use_container_width=True)
+
+  if (
+      "roce" in df_ratios.columns
+      and "debt_to_equity" in df_ratios.columns
+  ):
+    st.scatter_chart(
+        df_ratios.dropna(subset=["roce", "debt_to_equity"]),
+        x="debt_to_equity",
+        y="roce",
+        color="company_id",
+    )
 else:
-  st.info(
-      "Capital allocation pattern data pending or table columns missing in"
-      " database."
-  )
+  st.info("Insufficient data to generate Capital Allocation Map.")
